@@ -1,7 +1,7 @@
 // views.js — 各画面のHTML生成。純粋にHTML文字列を返す（副作用なし）。
 // 操作は data-action 属性で app.js に委譲する。
 
-import { cache, ui, KARTE_STATUS, GROUND_LABELS, thesisById, karteMap } from './store.js';
+import { cache, ui, KARTE_STATUS, BASIS_LABELS, BASIS_KEYS, THESIS_STATUS_OPTIONS, thesisStatusLabel, thesisById, karteMap } from './store.js';
 import * as calc from './calc.js';
 import * as fmt from './format.js';
 import { esc } from './format.js';
@@ -84,7 +84,7 @@ function karteCard(k) {
   const th = thesisById(k.thesisId);
   return `<a class="card karte-card" href="#/karte/${k.id}">
     <div class="card-top">
-      <div class="ticker">${esc(k.ticker || '—')}</div>
+      <div class="ticker">${esc(k.code || '—')}</div>
       <div class="kname">${esc(k.name || '(名称未設定)')}</div>
       ${statusPill(k.status)}
     </div>
@@ -103,21 +103,21 @@ export function karteDetailView(id) {
   const trades = cache.trades.filter((t) => t.karteId === k.id);
   const right = `<a class="txt-btn" href="#/karte/${k.id}/edit">編集</a>`;
 
-  const grounds = ['conclusion', 'counter', 'todo'].map((key) => `
+  const grounds = BASIS_KEYS.map((key) => `
     <div class="ground g-${key}">
-      <div class="ground-l">${GROUND_LABELS[key]}</div>
-      <div class="ground-b">${esc(k.grounds?.[key]) || '<span class="muted">未記入</span>'}</div>
+      <div class="ground-l">${BASIS_LABELS[key]}</div>
+      <div class="ground-b">${esc(k.basis?.[key]) || '<span class="muted">未記入</span>'}</div>
     </div>`).join('');
 
   const rules = [
     ['エントリー条件', k.rules?.entry],
     ['損切り値', k.rules?.stop],
     ['出口・無効化条件', k.rules?.exit],
-    ['計画サイズ', k.rules?.plannedSize],
+    ['計画サイズ', k.rules?.size],
   ].map(([l, v]) => `<div class="kv"><span class="k">${l}</span><span class="v">${esc(v) || '<span class="muted">—</span>'}</span></div>`).join('');
 
   const posBlock = positions.length
-    ? `<div class="mini-list">${positions.map((p) => `<div class="mini-row"><span>${esc(p.name || p.ticker)}</span><span>${fmt.num(p.shares)}株 @ ${fmt.yen(p.entry)}</span></div>`).join('')}</div>`
+    ? `<div class="mini-list">${positions.map((p) => `<div class="mini-row"><span>${esc(p.name || p.code)}</span><span>${fmt.num(p.shares)}株 @ ${fmt.yen(p.entry)}</span></div>`).join('')}</div>`
     : `<div class="muted small">保有ポジションなし</div>`;
 
   const tradeBlock = trades.length
@@ -126,7 +126,7 @@ export function karteDetailView(id) {
 
   return backHeader(k.name || 'カルテ', '#/karte', right) + `<main class="scroll">
     <section class="detail-head">
-      <div class="dh-top"><span class="ticker big">${esc(k.ticker || '—')}</span>${statusPill(k.status)}</div>
+      <div class="dh-top"><span class="ticker big">${esc(k.code || '—')}</span>${statusPill(k.status)}</div>
       <div class="hypo big">${esc(k.hypothesis || '仮説未記入')}</div>
       ${th ? `<div class="thesis-tag">＃${esc(th.name)}</div>` : ''}
     </section>
@@ -181,22 +181,22 @@ export function karteEditView(id) {
   return backHeader(isNew ? '新規カルテ' : 'カルテ編集', backTo) + `<main class="scroll">
     <form class="form" data-form="karte" ${k ? `data-id="${k.id}"` : ''}>
       <div class="two">
-        ${field('銘柄コード', 'ticker', k?.ticker, { placeholder: '5013', inputmode: 'numeric' })}
+        ${field('銘柄コード', 'code', k?.code, { placeholder: '5013', inputmode: 'numeric' })}
         ${field('銘柄名', 'name', k?.name, { placeholder: 'ユシロ化学工業' })}
       </div>
       ${field('仮説（なぜ買うのか・一行）', 'hypothesis', k?.hypothesis, { placeholder: '低PBR + 現金潤沢で見直し', textarea: true, rows: 2 })}
       ${selectField('所属テーゼ', 'thesisId', k?.thesisId ?? '', thesisOptions)}
 
       <h3 class="form-sec">根拠（3区分）</h3>
-      ${field('結論（採用した判断と理由）', 'grounds.conclusion', k?.grounds?.conclusion, { textarea: true })}
-      ${field('反論・リスク（何が起きたら仮説が崩れるか）', 'grounds.counter', k?.grounds?.counter, { textarea: true })}
-      ${field('検証残（まだ確認していない宿題）', 'grounds.todo', k?.grounds?.todo, { textarea: true })}
+      ${field('結論（採用した判断と理由）', 'basis.conclusion', k?.basis?.conclusion, { textarea: true })}
+      ${field('反論・リスク（何が起きたら仮説が崩れるか）', 'basis.risks', k?.basis?.risks, { textarea: true })}
+      ${field('検証残（まだ確認していない宿題）', 'basis.todo', k?.basis?.todo, { textarea: true })}
 
       <h3 class="form-sec">運用ルール</h3>
       ${field('エントリー条件', 'rules.entry', k?.rules?.entry, { textarea: true, rows: 2 })}
       ${field('損切り値', 'rules.stop', k?.rules?.stop, { textarea: true, rows: 2 })}
       ${field('出口・無効化条件', 'rules.exit', k?.rules?.exit, { textarea: true, rows: 2 })}
-      ${field('計画サイズ（分割予定含む）', 'rules.plannedSize', k?.rules?.plannedSize, { textarea: true, rows: 2 })}
+      ${field('計画サイズ（分割予定含む）', 'rules.size', k?.rules?.size, { textarea: true, rows: 2 })}
 
       <h3 class="form-sec">その他</h3>
       ${field('バリュエーションメモ', 'valuation', k?.valuation, { textarea: true })}
@@ -285,7 +285,7 @@ function tradeCard(t, km) {
   const chip = (ok, l) => `<span class="flag ${ok ? 'on' : 'off'}">${ok ? '✓' : '✕'}${l}</span>`;
   return `<div class="card trade-card">
     <div class="card-top">
-      <div class="ticker">${esc(t.ticker || '—')}</div>
+      <div class="ticker">${esc(t.code || '—')}</div>
       <div class="kname">${esc(t.name || '')}</div>
       <div class="pnl ${t.pnl >= 0 ? 'pos' : 'neg'}">${fmt.yenSigned(t.pnl)}${t.pnlPct != null ? ` <small>${fmt.pctSigned(t.pnlPct)}</small>` : ''}</div>
     </div>
@@ -312,14 +312,14 @@ export function journalEditView(id, params = {}) {
   if (!isNew && !t) return notFound('記録が見つかりません', '#/journal');
   const preKarte = params.karte || t?.karteId || '';
   const karteObj = cache.karte.find((k) => k.id === preKarte);
-  const karteOptions = [{ value: '', label: '（紐付けなし）' }, ...cache.karte.map((k) => ({ value: k.id, label: `${k.ticker} ${k.name}` }))];
+  const karteOptions = [{ value: '', label: '（紐付けなし）' }, ...cache.karte.map((k) => ({ value: k.id, label: `${k.code} ${k.name}` }))];
   const flags = t?.flags || { entry: false, stop: false, size: false };
   const backTo = isNew ? '#/journal' : '#/journal';
 
   return backHeader(isNew ? '検死を記録' : '検死を編集', backTo) + `<main class="scroll">
     <form class="form" data-form="trade" ${t ? `data-id="${t.id}"` : ''}>
       <div class="two">
-        ${field('銘柄コード', 'ticker', t?.ticker ?? karteObj?.ticker, { inputmode: 'numeric' })}
+        ${field('銘柄コード', 'code', t?.code ?? karteObj?.code, { inputmode: 'numeric' })}
         ${field('銘柄名', 'name', t?.name ?? karteObj?.name)}
       </div>
       <div class="two">
@@ -443,7 +443,7 @@ export function riskView() {
     const pct = s.total > 0 ? (t.cumLoss || 0) / s.total : 0;
     const over = pct > THRESHOLDS.thesisLoss;
     return `<div class="risk-row${over ? ' warn' : ''}">
-      <span>${esc(t.name)} <span class="pill ${t.status === '死亡' ? 'p-closed' : 'p-hold'}">${t.status}</span></span>
+      <span>${esc(t.name)} <span class="pill ${t.status === 'dead' ? 'p-closed' : 'p-hold'}">${thesisStatusLabel(t.status)}</span></span>
       <span>${fmt.yen(t.cumLoss)} (${fmt.pct(pct)}) ${over ? '⚠️' : ''}</span>
     </div>`;
   }).join('') || `<div class="muted small">テーゼ未登録</div>`;
@@ -489,7 +489,7 @@ function positionCard(p) {
   const pnl = calc.positionPnL(p);
   return `<a class="card pos-card" href="#/position/${p.id}/edit">
     <div class="card-top">
-      <div class="ticker">${esc(p.ticker || '—')}</div>
+      <div class="ticker">${esc(p.code || '—')}</div>
       <div class="kname">${esc(p.name || '')}</div>
       ${pnl != null ? `<div class="pnl ${pnl >= 0 ? 'pos' : 'neg'}">${fmt.yenSigned(pnl)}</div>` : ''}
     </div>
@@ -505,12 +505,12 @@ export function positionEditView(id, params = {}) {
   if (!isNew && !p) return notFound('ポジションが見つかりません', '#/risk');
   const preKarte = params.karte || p?.karteId || '';
   const karteObj = cache.karte.find((k) => k.id === preKarte);
-  const karteOptions = [{ value: '', label: '（紐付けなし）' }, ...cache.karte.map((k) => ({ value: k.id, label: `${k.ticker} ${k.name}` }))];
+  const karteOptions = [{ value: '', label: '（紐付けなし）' }, ...cache.karte.map((k) => ({ value: k.id, label: `${k.code} ${k.name}` }))];
 
   return backHeader(isNew ? 'ポジション追加' : 'ポジション編集', '#/risk') + `<main class="scroll">
     <form class="form" data-form="position" ${p ? `data-id="${p.id}"` : ''}>
       <div class="two">
-        ${field('銘柄コード', 'ticker', p?.ticker ?? karteObj?.ticker, { inputmode: 'numeric' })}
+        ${field('銘柄コード', 'code', p?.code ?? karteObj?.code, { inputmode: 'numeric' })}
         ${field('銘柄名', 'name', p?.name ?? karteObj?.name)}
       </div>
       <div class="two">
@@ -551,7 +551,7 @@ export function settingsView() {
   const thesisList = cache.theses.length
     ? cache.theses.map((t) => `<div class="thesis-row">
         <div class="tr-main">
-          <div class="tr-name">${esc(t.name)} <span class="pill ${t.status === '死亡' ? 'p-closed' : 'p-hold'}">${t.status}</span></div>
+          <div class="tr-name">${esc(t.name)} <span class="pill ${t.status === 'dead' ? 'p-closed' : 'p-hold'}">${thesisStatusLabel(t.status)}</span></div>
           <div class="muted small">${esc(t.desc || '')}</div>
           <div class="muted small">累計損失 ${fmt.yen(t.cumLoss)}</div>
         </div>
@@ -596,7 +596,7 @@ export function settingsView() {
       <div class="row-btns"><button class="btn danger" data-action="reset-all">全データを削除</button></div>
     </section>
 
-    <div class="app-foot">個人投資管理ツール v1.0（MVP）</div>
+    <div class="app-foot">個人投資管理ツール v1.1（Claude連携インポート対応）</div>
   </main>`;
 }
 
@@ -610,7 +610,7 @@ export function thesisEditView(id) {
     <form class="form" data-form="thesis" ${t ? `data-id="${t.id}"` : ''}>
       ${field('テーゼ名', 'name', t?.name, { placeholder: '低PBR・株主還元強化' })}
       ${field('説明', 'desc', t?.desc, { textarea: true })}
-      ${selectField('状態', 'status', t?.status ?? '生存', ['生存', '死亡'])}
+      ${selectField('状態', 'status', t?.status ?? 'alive', THESIS_STATUS_OPTIONS)}
       ${field('累計損失（円・正の値で入力）', 'cumLoss', t?.cumLoss, { type: 'number', inputmode: 'numeric' })}
       <div class="form-actions">
         <button type="submit" class="btn primary">保存</button>
@@ -618,6 +618,73 @@ export function thesisEditView(id) {
       </div>
       ${!isNew ? `<div class="danger-zone"><button type="button" class="btn danger" data-action="delete-thesis" data-id="${t.id}">このテーゼを削除</button></div>` : ''}
     </form>
+  </main>`;
+}
+
+// ---------- Claudeインポート（仕様追補 v1.1）----------
+
+function importRows(rows, isNew) {
+  const visible = rows.filter((r) => r.to || r.changed);
+  if (!visible.length) return `<div class="muted small">（内容なし）</div>`;
+  return `<div class="imp-rows">${visible.map((r) => {
+    // 新規レコードは「変更」ではないのでバッジを出さない（既存の更新時のみ）。
+    const badge = !isNew && r.changed ? '<span class="imp-chg">変更</span>' : '';
+    if (!isNew && r.changed && r.from) {
+      return `<div class="imp-row"><span class="imp-l">${esc(r.label)}${badge}</span>
+        <span class="imp-v"><span class="from">${esc(r.from) || '（空）'}</span> → <span class="to">${esc(r.to) || '（空）'}</span></span></div>`;
+    }
+    return `<div class="imp-row"><span class="imp-l">${esc(r.label)}${badge}</span>
+      <span class="imp-v">${esc(r.to) || '<span class="muted">（空）</span>'}</span></div>`;
+  }).join('')}</div>`;
+}
+
+// プレビュー画面（ナビバーなしで app.js が描画）。取り込むまで保存しない。
+export function importPreviewView(preview) {
+  const thesisCards = preview.theses.length
+    ? preview.theses.map((t) => `
+      <div class="card import-card">
+        <div class="card-top">
+          <div class="kname strong">＃${esc(t.name)}</div>
+          <span class="pill ${t.isNew ? 'p-hold' : 'p-watch'}">${t.isNew ? '新規' : '更新'}</span>
+        </div>
+        ${importRows(t.rows, t.isNew)}
+      </div>`).join('')
+    : `<div class="muted small">テーゼなし</div>`;
+
+  const karteCards = preview.karte.length
+    ? preview.karte.map((k) => `
+      <div class="card import-card">
+        <div class="card-top">
+          <div class="ticker">${esc(k.code || '—')}</div>
+          <div class="kname">${esc(k.name)}</div>
+          <span class="pill ${k.isNew ? 'p-hold' : 'p-watch'}">${k.isNew ? '新規' : '更新'}</span>
+        </div>
+        ${importRows(k.rows, k.isNew)}
+      </div>`).join('')
+    : `<div class="muted small">カルテなし</div>`;
+
+  return header('Claudeインポート') + `<main class="scroll">
+    <div class="import-banner">
+      🔗 このリンクの内容を取り込みます。<b>［取込］を押すまで保存されません。</b>
+      不明なリンクや意図しない内容の場合は［破棄］してください。
+    </div>
+    <section class="block"><h2>テーゼ（${preview.theses.length}件）</h2>${thesisCards}</section>
+    <section class="block"><h2>銘柄カルテ（${preview.karte.length}件）</h2>${karteCards}</section>
+    <div class="import-actions">
+      <button class="btn ghost danger" data-action="import-discard">破棄</button>
+      <button class="btn primary" data-action="import-apply">取り込む</button>
+    </div>
+  </main>`;
+}
+
+export function importErrorView(msg) {
+  return header('インポート') + `<main class="scroll">
+    <div class="empty">
+      <div style="font-size:2.4rem">⚠️</div>
+      <div style="margin:10px 0 4px;color:var(--neg);font-weight:700">無効なインポートリンク</div>
+      <div class="muted small">${esc(msg || '')}</div>
+      <div style="margin-top:20px"><a class="btn ghost" href="#/karte" data-action="import-dismiss">閉じる</a></div>
+    </div>
   </main>`;
 }
 

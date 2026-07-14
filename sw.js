@@ -1,6 +1,6 @@
 // sw.js — オフライン動作のための Service Worker（アプリシェルをキャッシュ）。
 
-const CACHE = 'toushi-kiritsu-v2';
+const CACHE = 'toushi-kiritsu-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const ASSETS = [
   './js/calc.js',
   './js/format.js',
   './js/sample.js',
+  './js/import.js',
   './manifest.webmanifest',
   './icon.svg',
   './icon-maskable.svg',

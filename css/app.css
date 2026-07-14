@@ -86,7 +86,7 @@ a { color: var(--accent); text-decoration: none; }
 .ground:last-child { border-bottom: none; padding-bottom: 0; }
 .ground-l { font-size: .78rem; font-weight: 700; margin-bottom: 5px; }
 .g-conclusion .ground-l { color: var(--pos); }
-.g-counter .ground-l { color: var(--neg); }
+.g-risks .ground-l { color: var(--neg); }
 .g-todo .ground-l { color: var(--warn); }
 .ground-b { line-height: 1.6; font-size: .93rem; white-space: pre-wrap; }
 
@@ -219,6 +219,24 @@ a { color: var(--accent); text-decoration: none; }
 .small { font-size: .8rem; }
 .empty { text-align: center; color: var(--muted); padding: 48px 20px; font-size: .92rem; line-height: 1.6; }
 .app-foot { text-align: center; color: var(--muted); font-size: .78rem; margin: 24px 0 8px; }
+
+/* ---- Claudeインポート ---- */
+.import-banner { background: rgba(76,141,255,.12); border: 1px solid rgba(76,141,255,.4); border-radius: 12px;
+  padding: 12px 14px; font-size: .88rem; line-height: 1.6; margin-bottom: 4px; }
+.import-card { margin-bottom: 10px; }
+.kname.strong { color: var(--accent); font-weight: 700; flex: 1; }
+.imp-rows { margin-top: 10px; display: flex; flex-direction: column; gap: 1px; }
+.imp-row { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: .86rem; }
+.imp-row:last-child { border-bottom: none; }
+.imp-l { color: var(--muted); flex-shrink: 0; width: 34%; display: flex; align-items: baseline; gap: 5px; }
+.imp-v { flex: 1; white-space: pre-wrap; word-break: break-word; }
+.imp-v .from { color: var(--muted); text-decoration: line-through; }
+.imp-v .to { color: var(--text); }
+.imp-chg { font-size: .62rem; color: var(--warn); border: 1px solid var(--warn); border-radius: 4px; padding: 0 3px; line-height: 1.4; }
+.import-actions { display: flex; gap: 10px; margin-top: 18px; position: sticky; bottom: 0;
+  background: linear-gradient(transparent, var(--bg) 30%); padding: 14px 0 6px; }
+.import-actions .btn { flex: 1; padding: 14px; }
+.btn.ghost.danger { border-color: var(--neg); color: var(--neg); background: transparent; }
 
 /* ---- トースト ---- */
 #toast { position: fixed; left: 50%; bottom: calc(var(--tabh) + var(--safe-b) + 16px); transform: translateX(-50%) translateY(20px);

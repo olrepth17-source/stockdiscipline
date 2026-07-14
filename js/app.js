@@ -5,8 +5,12 @@ import * as store from './store.js';
 import * as views from './views.js';
 import { calcResult } from './views.js';
 import { seedIfEmpty } from './sample.js';
+import { isImportHash, parseImportHash, buildPreview } from './import.js';
 
 const app = () => document.getElementById('app');
+
+// プレビュー承認待ちのペイロード（保存はユーザー承認後のみ）。
+let pendingImport = null;
 
 // ---------- ルーティング ----------
 
@@ -57,11 +61,36 @@ function resolve() {
 }
 
 function render() {
+  // #import= は通常ルーティングより優先。ナビバーは出さず、プレビュー承認を促す。
+  if (isImportHash(location.hash)) {
+    renderImport();
+    return;
+  }
   const { html, nav } = resolve();
   app().innerHTML = html + views.navBar(nav);
   // 上部スクロールへ（詳細/編集遷移時）
   const scroller = app().querySelector('.scroll');
   if (scroller) scroller.scrollTop = 0;
+}
+
+function renderImport() {
+  try {
+    const payload = parseImportHash(location.hash);
+    pendingImport = payload;
+    app().innerHTML = views.importPreviewView(buildPreview(payload));
+  } catch (e) {
+    pendingImport = null;
+    app().innerHTML = views.importErrorView(e.message);
+  }
+  const scroller = app().querySelector('.scroll');
+  if (scroller) scroller.scrollTop = 0;
+}
+
+// 取込/破棄後：hashから #import= を除去（リロードでの再取込防止）してから遷移。
+function finishImport(targetHash = '#/karte') {
+  pendingImport = null;
+  history.replaceState(null, '', location.pathname + location.search);
+  location.hash = targetHash;
 }
 
 // ---------- フォーム読取り ----------
@@ -93,12 +122,12 @@ async function handleSubmit(form) {
   if (kind === 'karte') {
     const saved = await store.saveKarte({
       id,
-      ticker: v.ticker?.trim() || '',
+      code: v.code?.trim() || '',
       name: v.name?.trim() || '',
       hypothesis: v.hypothesis || '',
       thesisId: v.thesisId || null,
-      grounds: { conclusion: v['grounds.conclusion'] || '', counter: v['grounds.counter'] || '', todo: v['grounds.todo'] || '' },
-      rules: { entry: v['rules.entry'] || '', stop: v['rules.stop'] || '', exit: v['rules.exit'] || '', plannedSize: v['rules.plannedSize'] || '' },
+      basis: { conclusion: v['basis.conclusion'] || '', risks: v['basis.risks'] || '', todo: v['basis.todo'] || '' },
+      rules: { entry: v['rules.entry'] || '', stop: v['rules.stop'] || '', exit: v['rules.exit'] || '', size: v['rules.size'] || '' },
       valuation: v.valuation || '',
       status: v.status || '検証中',
     });
@@ -109,7 +138,7 @@ async function handleSubmit(form) {
   if (kind === 'trade') {
     await store.saveTrade({
       id,
-      ticker: v.ticker?.trim() || '',
+      code: v.code?.trim() || '',
       name: v.name?.trim() || '',
       pnl: numOrNull(v.pnl) ?? 0,
       pnlPct: v.pnlPctInput === '' || v.pnlPctInput == null ? null : Number(v.pnlPctInput) / 100,
@@ -126,7 +155,7 @@ async function handleSubmit(form) {
   if (kind === 'position') {
     await store.savePosition({
       id,
-      ticker: v.ticker?.trim() || '',
+      code: v.code?.trim() || '',
       name: v.name?.trim() || '',
       shares: numOrNull(v.shares) ?? 0,
       entry: numOrNull(v.entry) ?? 0,
@@ -144,7 +173,7 @@ async function handleSubmit(form) {
       id: id || undefined,
       name: v.name?.trim() || '(無題テーゼ)',
       desc: v.desc || '',
-      status: v.status || '生存',
+      status: v.status || 'alive',
       cumLoss: numOrNull(v.cumLoss) ?? 0,
     });
     location.hash = '#/settings';
@@ -192,6 +221,21 @@ async function handleAction(action, el) {
       return;
     case 'reset-all':
       await resetAll();
+      return;
+    case 'import-apply': {
+      if (!pendingImport) { finishImport(); return; }
+      const res = await store.applyImport(pendingImport);
+      const n = res.theses.length + res.karte.length;
+      finishImport('#/karte');
+      toast(`${n}件を取り込みました`);
+      return;
+    }
+    case 'import-discard':
+      finishImport('#/karte');
+      toast('取り込みを破棄しました');
+      return;
+    case 'import-dismiss':
+      finishImport('#/karte');
       return;
   }
 }
