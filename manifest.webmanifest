@@ -1,0 +1,16 @@
+{
+  "name": "投資規律記録",
+  "short_name": "投資規律",
+  "description": "投資判断の根拠と全取引を記録し、規律の自発的遵守を支える個人投資管理ツール",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f1115",
+  "theme_color": "#0f1115",
+  "lang": "ja",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
