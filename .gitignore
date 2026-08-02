@@ -8,3 +8,7 @@ node_modules/
 
 # Claude Code のローカル設定（個人環境依存）
 .claude/settings.local.json
+
+# APIキー（.env.example はコミット、.env は各自作成）
+.env
+.env.local

@@ -1,6 +1,10 @@
 // sw.js — オフライン動作のための Service Worker（アプリシェルをキャッシュ）。
 
-const CACHE = 'toushi-kiritsu-v3';
+const CACHE = 'toushi-kiritsu-v4';
+
+// 常に最新を取りに行く（キャッシュしない）動的ファイル。
+// FREDチャートのデータ/ページは更新頻度が高く、キャッシュ固着を避ける。
+const NETWORK_ONLY = ['/chart.html', '/data.json', '/ism.csv'];
 const ASSETS = [
   './',
   './index.html',
@@ -33,6 +37,15 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
+
+  // 動的ファイルはネットワーク優先（取れなければキャッシュにフォールバック）。
+  // キャッシュには保存しないので、pushした新しいdata.json/chart.htmlがすぐ反映される。
+  const path = new URL(req.url).pathname;
+  if (NETWORK_ONLY.some((p) => path.endsWith(p))) {
+    e.respondWith(fetch(req).catch(() => caches.match(req)));
+    return;
+  }
+
   e.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;

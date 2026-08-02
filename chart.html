@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>金利・景気チャート (FRED)</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 12px 16px 4px; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  #meta { font-size: 12px; color: #888; }
+  #note { font-size: 12px; color: #c0392b; padding: 0 16px; }
+  #chart { width: 100%; height: 82vh; min-height: 520px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>米金利・イールドスプレッド・ISM（FRED）</h1>
+  <div id="meta">読み込み中…</div>
+</header>
+<div id="note"></div>
+<div id="chart"></div>
+
+<script>
+// ---- 設定 ----------------------------------------------------------------
+const COLORS = {
+  dgs10:   "#1f77b4",  // 10年国債
+  target:  "#d62728",  // FF上限
+  spread:  "#2ca02c",  // スプレッド
+  ism:     "#9467bd",  // ISM
+  recession: "rgba(128,128,128,0.20)",
+  zero:    "#e67e22",
+  fifty:   "#8e44ad",
+};
+
+// ---- ユーティリティ ------------------------------------------------------
+// GitHub PagesのCDN/ブラウザキャッシュ対策でクエリを付けて毎回最新を取る。
+function bust(url) { return url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(); }
+
+async function loadJSON(url) {
+  const r = await fetch(bust(url), { cache: "no-store" });
+  if (!r.ok) throw new Error(`${url} が取得できません (${r.status})`);
+  return r.json();
+}
+
+// ism.csv (date,value の2列) を [{date,value}] に。無ければ null。
+async function loadISM(url) {
+  let text;
+  try {
+    const r = await fetch(bust(url), { cache: "no-store" });
+    if (!r.ok) return null;
+    text = await r.text();
+  } catch { return null; }
+  const rows = [];
+  for (const line of text.trim().split(/\r?\n/)) {
+    const cols = line.split(",");
+    if (cols.length < 2) continue;
+    const d = cols[0].trim();
+    const v = parseFloat(cols[1]);
+    if (!/^\d{4}-\d{2}/.test(d) || Number.isNaN(v)) continue; // ヘッダ等は自動スキップ
+    rows.push({ date: d, value: v });
+  }
+  return rows.length ? rows : null;
+}
+
+// USREC(月次 0/1) から景気後退の [開始, 終了] 期間配列を作る。
+function recessionPeriods(usrec) {
+  const { dates, values } = usrec;
+  const periods = [];
+  let start = null;
+  for (let i = 0; i < dates.length; i++) {
+    if (values[i] === 1 && start === null) {
+      start = dates[i];
+    } else if (values[i] !== 1 && start !== null) {
+      periods.push([start, dates[i]]); // 後退が解けた月の頭を終端に
+      start = null;
+    }
+  }
+  if (start !== null) periods.push([start, dates[dates.length - 1]]);
+  return periods;
+}
+
+// DGS10 と DFEDTARU を日付で突き合わせてスプレッド(DGS10 - DFEDTARU)を作る。
+function computeSpread(dgs10, target) {
+  const map = new Map();
+  for (let i = 0; i < target.dates.length; i++) map.set(target.dates[i], target.values[i]);
+  const dates = [], values = [];
+  for (let i = 0; i < dgs10.dates.length; i++) {
+    const t = map.get(dgs10.dates[i]);
+    if (t === undefined) continue;
+    dates.push(dgs10.dates[i]);
+    values.push(dgs10.values[i] - t);
+  }
+  return { dates, values };
+}
+
+function fmtDate(d) { return d.toISOString().slice(0, 10); }
+
+// ---- メイン --------------------------------------------------------------
+(async function () {
+  let data;
+  try {
+    data = await loadJSON("data.json");
+  } catch (e) {
+    document.getElementById("meta").textContent = "";
+    document.getElementById("note").innerHTML =
+      `data.json が読めません。まず <code>python fetch_fred.py</code> を実行してください。（${e.message}）`;
+    return;
+  }
+
+  const S = data.series;
+  const ism = await loadISM("ism.csv");
+  const recs = recessionPeriods(S.USREC);
+  const spread = computeSpread(S.DGS10, S.DFEDTARU);
+
+  document.getElementById("meta").textContent =
+    `取得: ${(data.meta && data.meta.generated || "").slice(0, 10)} / 期間: ${data.meta && data.meta.observation_start} 〜 / 出典: FRED`;
+  if (!ism) {
+    document.getElementById("note").innerHTML =
+      "ism.csv が見つからないため ISM は非表示です（date,value の2列で置くと表示されます）。";
+  }
+
+  // ---- トレース ----
+  const traces = [
+    // 上段 (y)
+    { x: S.DGS10.dates, y: S.DGS10.values, name: "DGS10 (10年債)",
+      type: "scatter", mode: "lines", line: { color: COLORS.dgs10, width: 1.5 },
+      xaxis: "x", yaxis: "y" },
+    { x: S.DFEDTARU.dates, y: S.DFEDTARU.values, name: "DFEDTARU (FF上限)",
+      type: "scatter", mode: "lines", line: { color: COLORS.target, width: 1.5, shape: "hv" },
+      xaxis: "x", yaxis: "y" },
+    // 下段 左軸 (y2): スプレッド
+    { x: spread.dates, y: spread.values, name: "DGS10 − DFEDTARU",
+      type: "scatter", mode: "lines", line: { color: COLORS.spread, width: 1.2 },
+      fill: "tozeroy", fillcolor: "rgba(44,160,44,0.10)",
+      xaxis: "x", yaxis: "y2" },
+  ];
+  // 下段 右軸 (y3, 別軸): ISM
+  if (ism) {
+    traces.push({
+      x: ism.map(r => r.date), y: ism.map(r => r.value), name: "ISM製造業",
+      type: "scatter", mode: "lines", line: { color: COLORS.ism, width: 1.5 },
+      xaxis: "x", yaxis: "y3",
+    });
+  }
+
+  // ---- 図形（網掛け・基準線）----
+  const shapes = [];
+  for (const [x0, x1] of recs) {
+    shapes.push({ type: "rect", xref: "x", yref: "paper", x0, x1, y0: 0, y1: 1,
+      fillcolor: COLORS.recession, line: { width: 0 }, layer: "below" });
+  }
+  // 下段スプレッドのゼロライン
+  shapes.push({ type: "line", xref: "paper", yref: "y2", x0: 0, x1: 1, y0: 0, y1: 0,
+    line: { color: COLORS.zero, width: 1, dash: "dash" } });
+  // ISMの50基準線
+  if (ism) {
+    shapes.push({ type: "line", xref: "paper", yref: "y3", x0: 0, x1: 1, y0: 50, y1: 50,
+      line: { color: COLORS.fifty, width: 1, dash: "dot" } });
+  }
+
+  // ---- デフォルト表示: 直近5年 ----
+  const now = new Date();
+  const fiveAgo = new Date(now.getFullYear() - 5, now.getMonth(), now.getDate());
+  const initRange = [fmtDate(fiveAgo), fmtDate(now)];
+
+  const layout = {
+    margin: { l: 55, r: 55, t: 10, b: 30 },
+    hovermode: "x unified",
+    legend: { orientation: "h", y: 1.02, yanchor: "bottom", x: 0 },
+    shapes,
+    xaxis: {
+      type: "date",
+      range: initRange,
+      rangeselector: {
+        buttons: [
+          { count: 1, label: "1年", step: "year", stepmode: "backward" },
+          { count: 5, label: "5年", step: "year", stepmode: "backward" },
+          { count: 10, label: "10年", step: "year", stepmode: "backward" },
+          { step: "all", label: "全期間(1990-)" },
+        ],
+      },
+    },
+    // 上段
+    yaxis:  { domain: [0.56, 1.0], title: { text: "利回り (%)" }, zeroline: false },
+    // 下段 左（スプレッド）
+    yaxis2: { domain: [0.0, 0.44], title: { text: "スプレッド (%pt)" }, zeroline: false },
+    // 下段 右（ISM・別軸）
+    yaxis3: { domain: [0.0, 0.44], overlaying: "y2", side: "right",
+              title: { text: "ISM" }, showgrid: false },
+  };
+
+  Plotly.newPlot("chart", traces, layout, { responsive: true, displaylogo: false });
+})();
+</script>
+</body>
+</html>
